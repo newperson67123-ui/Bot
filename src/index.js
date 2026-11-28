@@ -1,7 +1,7 @@
 const DISCORD_API = "https://discord.com/api/v10";
 const ADMIN_PERMISSION = 1n << 3n; // Administrator (0x8)
 
-// Optional: put your Discord user IDs here to strictly allowlist specific admins
+// Optional: add your Discord user IDs here to strictly lock down access
 const ALLOWED_ADMIN_IDS = new Set([
   // "123456789012345678",
 ]);
@@ -44,16 +44,22 @@ function isAuthorizedAdmin(interaction) {
   if (ALLOWED_ADMIN_IDS.size > 0) {
     return Boolean(userId && ALLOWED_ADMIN_IDS.has(userId));
   }
-  const perms = BigInt(interaction.member?.permissions || "0");
-  return (perms & ADMIN_PERMISSION) === ADMIN_PERMISSION;
+  try {
+    const rawPerms = interaction.member?.permissions;
+    if (!rawPerms) return false;
+    const perms = BigInt(rawPerms);
+    return (perms & ADMIN_PERMISSION) === ADMIN_PERMISSION;
+  } catch {
+    return false;
+  }
 }
 
 function ephemeralMessage(content) {
   return Response.json({
-    type: 4, // CHANNEL_MESSAGE_WITH_SOURCE
+    type: 4,
     data: {
       content,
-      flags: 64, // EPHEMERAL
+      flags: 64,
     },
   });
 }
@@ -67,16 +73,20 @@ function buildAdminPanel(statusText = "Choose a target member and a moderation a
         color: 0xed4245,
         fields: [
           { name: "Actions", value: "Kick • Ban • Unban • Mute • Unmute", inline: false },
-          { name: "Note", value: "Select a user first for Kick/Ban/Mute/Unmute. Use Unban to enter a banned user ID.", inline: false },
+          {
+            name: "Note",
+            value: "Select a user first for Kick/Ban/Mute/Unmute. Use Unban to enter a banned user ID.",
+            inline: false,
+          },
         ],
       },
     ],
     components: [
       {
-        type: 1, // ACTION_ROW
+        type: 1,
         components: [
           {
-            type: 5, // USER_SELECT
+            type: 5,
             custom_id: "mod_target_user",
             placeholder: "Select a target member...",
             min_values: 1,
@@ -85,7 +95,7 @@ function buildAdminPanel(statusText = "Choose a target member and a moderation a
         ],
       },
       {
-        type: 1, // ACTION_ROW
+        type: 1,
         components: [
           { type: 2, style: 4, custom_id: "mod_btn_kick", label: "Kick" },
           { type: 2, style: 4, custom_id: "mod_btn_ban", label: "Ban" },
@@ -101,7 +111,6 @@ function buildAdminPanel(statusText = "Choose a target member and a moderation a
 function buildActionModal(action, defaultUserId = "") {
   const isMute = action === "mute";
   const isUnban = action === "unban";
-
   const components = [];
 
   if (isUnban) {
@@ -109,10 +118,10 @@ function buildActionModal(action, defaultUserId = "") {
       type: 1,
       components: [
         {
-          type: 4, // TEXT_INPUT
+          type: 4,
           custom_id: "target_user_id",
           label: "Target User ID",
-          style: 1, // SHORT
+          style: 1,
           placeholder: "e.g. 123456789012345678",
           value: defaultUserId,
           required: true,
@@ -145,7 +154,7 @@ function buildActionModal(action, defaultUserId = "") {
         type: 4,
         custom_id: "mod_reason",
         label: "Reason (optional)",
-        style: 2, // PARAGRAPH
+        style: 2,
         placeholder: "Enter moderation reason...",
         required: false,
       },
@@ -161,7 +170,7 @@ function buildActionModal(action, defaultUserId = "") {
   };
 
   return {
-    type: 9, // MODAL
+    type: 9,
     data: {
       custom_id: `mod_modal_${action}`,
       title: titles[action] || "Moderation Action",
@@ -183,8 +192,12 @@ function getSelectedUserIdFromMessage(interaction) {
 }
 
 async function discordModRequest(method, path, token, reason, body = null) {
+  if (!token) {
+    throw new Error("Missing DISCORD_BOT_TOKEN secret in Cloudflare.");
+  }
+
   const headers = {
-    Authorization: `Bot ${token}`,
+    Authorization: `Bot ${token.trim()}`,
   };
   if (reason) {
     headers["X-Audit-Log-Reason"] = encodeURIComponent(reason.slice(0, 512));
@@ -222,53 +235,48 @@ export default {
       return new Response("Invalid request signature", { status: 401 });
     }
 
-    const interaction = JSON.parse(rawBody);
+    try {
+      const interaction = JSON.parse(rawBody);
 
-    // Type 1 = PING
-    if (interaction.type === 1) {
-      return Response.json({ type: 1 });
-    }
+      if (interaction.type === 1) {
+        return Response.json({ type: 1 });
+      }
 
-    if (!isAuthorizedAdmin(interaction)) {
-      return ephemeralMessage("You do not have permission to use this admin panel.");
-    }
+      if (!isAuthorizedAdmin(interaction)) {
+        return ephemeralMessage("You do not have permission to use this admin panel.");
+      }
 
-    // Type 2 = Slash Command (/ping)
-    if (interaction.type === 2 && interaction.data?.name === "ping") {
-      return Response.json({
-        type: 4,
-        data: buildAdminPanel(),
-      });
-    }
-
-    // Type 3 = Message Component (Select menu or Button)
-    if (interaction.type === 3) {
-      const customId = interaction.data?.custom_id;
-
-      if (customId === "mod_target_user") {
-        const selectedId = interaction.data?.values?.[0];
-        const panel = buildAdminPanel(`Selected target user: <@${selectedId}>`);
-        // Persist selected user ID on the select menu so buttons can read it
-        panel.components[0].components[0].default_values = [
-          { id: selectedId, type: "user" },
-        ];
+      if (interaction.type === 2 && interaction.data?.name === "ping") {
         return Response.json({
-          type: 7, // UPDATE_MESSAGE
-          data: panel,
+          type: 4,
+          data: buildAdminPanel(),
         });
       }
 
-      if (customId?.startsWith("mod_btn_")) {
-        const action = customId.replace("mod_btn_", "");
-        const selectedId = getSelectedUserIdFromMessage(interaction);
+      if (interaction.type === 3) {
+        const customId = interaction.data?.custom_id;
 
-        if (action !== "unban" && !selectedId) {
-          return ephemeralMessage("Please select a target member from the dropdown first.");
+        if (customId === "mod_target_user") {
+          const selectedId = interaction.data?.values?.[0];
+          const panel = buildAdminPanel(`Selected target user: <@${selectedId}>`);
+          panel.components[0].components[0].default_values = [
+            { id: selectedId, type: "user" },
+          ];
+          return Response.json({
+            type: 7,
+            data: panel,
+          });
         }
 
-        // Unmute doesn't require extra inputs—run immediately
-        if (action === "unmute") {
-          try {
+        if (customId?.startsWith("mod_btn_")) {
+          const action = customId.replace("mod_btn_", "");
+          const selectedId = getSelectedUserIdFromMessage(interaction);
+
+          if (action !== "unban" && !selectedId) {
+            return ephemeralMessage("Please select a target member from the dropdown first.");
+          }
+
+          if (action === "unmute") {
             await discordModRequest(
               "PATCH",
               `/guilds/${interaction.guild_id}/members/${selectedId}`,
@@ -277,38 +285,33 @@ export default {
               { communication_disabled_until: null }
             );
             return ephemeralMessage(`Unmuted <@${selectedId}>.`);
-          } catch (err) {
-            return ephemeralMessage(`Failed to unmute <@${selectedId}>: ${err.message}`);
+          }
+
+          return Response.json(buildActionModal(action, selectedId || ""));
+        }
+      }
+
+      if (interaction.type === 5) {
+        const customId = interaction.data?.custom_id || "";
+        const action = customId.replace("mod_modal_", "");
+
+        const fields = {};
+        for (const row of interaction.data?.components || []) {
+          for (const input of row.components || []) {
+            fields[input.custom_id] = input.value?.trim() || "";
           }
         }
 
-        return Response.json(buildActionModal(action, selectedId || ""));
-      }
-    }
+        const targetId =
+          action === "unban"
+            ? fields.target_user_id
+            : getSelectedUserIdFromMessage(interaction);
+        const reason = fields.mod_reason || "No reason provided";
 
-    // Type 5 = Modal Submit
-    if (interaction.type === 5) {
-      const customId = interaction.data?.custom_id || "";
-      const action = customId.replace("mod_modal_", "");
-
-      const fields = {};
-      for (const row of interaction.data?.components || []) {
-        for (const input of row.components || []) {
-          fields[input.custom_id] = input.value?.trim() || "";
+        if (!targetId || !/^\d{17,20}$/.test(targetId)) {
+          return ephemeralMessage("Invalid or missing Discord User ID.");
         }
-      }
 
-      const targetId =
-        action === "unban"
-          ? fields.target_user_id
-          : getSelectedUserIdFromMessage(interaction);
-      const reason = fields.mod_reason || "No reason provided";
-
-      if (!targetId || !/^\d{17,20}$/.test(targetId)) {
-        return ephemeralMessage("Invalid or missing Discord User ID.");
-      }
-
-      try {
         if (action === "kick") {
           await discordModRequest(
             "DELETE",
@@ -357,11 +360,11 @@ export default {
             `Muted <@${targetId}> for **${minutes} minute(s)**. Reason: ${reason}`
           );
         }
-      } catch (err) {
-        return ephemeralMessage(`Action failed: ${err.message}`);
       }
-    }
 
-    return ephemeralMessage("Unhandled interaction.");
+      return ephemeralMessage("Unhandled interaction.");
+    } catch (err) {
+      return ephemeralMessage(`Worker error: ${err.message}`);
+    }
   },
 };
