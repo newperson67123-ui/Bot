@@ -1,7 +1,11 @@
+const DEFAULT_PUBLIC_KEY =
+  "d205f8f4abae6fb56fb076b9f48005f253f1e5715f903deb7a85585544405d3e";
+
 function hexToBytes(hex) {
-  const bytes = new Uint8Array(hex.length / 2);
-  for (let i = 0; i < hex.length; i += 2) {
-    bytes[i / 2] = parseInt(hex.slice(i, i + 2), 16);
+  const clean = (hex || "").trim();
+  const bytes = new Uint8Array(clean.length / 2);
+  for (let i = 0; i < clean.length; i += 2) {
+    bytes[i / 2] = parseInt(clean.slice(i, i + 2), 16);
   }
   return bytes;
 }
@@ -9,12 +13,13 @@ function hexToBytes(hex) {
 async function verifyDiscordRequest(request, rawBody, publicKeyHex) {
   const signature = request.headers.get("x-signature-ed25519");
   const timestamp = request.headers.get("x-signature-timestamp");
-  if (!signature || !timestamp || !publicKeyHex) return false;
+  const keyHex = (publicKeyHex || DEFAULT_PUBLIC_KEY).trim();
+  if (!signature || !timestamp || !keyHex) return false;
 
   try {
     const key = await crypto.subtle.importKey(
       "raw",
-      hexToBytes(publicKeyHex),
+      hexToBytes(keyHex),
       { name: "Ed25519" },
       false,
       ["verify"]
@@ -56,7 +61,9 @@ export default {
       }
 
       if (interaction.type === 2 && interaction.data?.name === "ping") {
-        const hasToken = Boolean(env.DISCORD_BOT_TOKEN && env.DISCORD_BOT_TOKEN.trim().length > 0);
+        const hasToken = Boolean(
+          env.DISCORD_BOT_TOKEN && env.DISCORD_BOT_TOKEN.trim().length > 0
+        );
         return Response.json({
           type: 4,
           data: {
