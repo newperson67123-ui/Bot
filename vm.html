@@ -22,7 +22,14 @@
 </head>
 <body>
   <div id="status">Loading v86...</div>
-  <div id="vm_screen"></div>
+  <div id="os-bar" style="display:flex;gap:8px;align-items:center;padding:6px 8px;">
+  <label for="os-select">OS:</label>
+  <select id="os-select">
+    <option value="win101">Windows 1.01 (floppy)</option>
+    <option value="freedos">FreeDOS 722K (floppy)</option>
+  </select>
+</div>
+    <div id="vm_screen"></div>
   <input id="key_input" type="text" autocapitalize="off" autocomplete="off" autocorrect="off" />
   <div id="keys">
     <button type="button" id="btn_kbd">KBD</button>
@@ -50,7 +57,23 @@
     });
 
     window.addEventListener("DOMContentLoaded", () => {
-      const Ctor = window.V86 || window.V86Starter;
+      const OS_MAP = {
+      win101: { url: "./images/windows101.img", status: "Booting Windows 1.01..." },
+      freedos: { url: "./freedos722.img", status: "Booting FreeDOS..." },
+    };
+    const params = new URLSearchParams(location.search);
+    const osKey = OS_MAP[params.get("os")] ? params.get("os") : "win101";
+    const sel = document.getElementById("os-select");
+    if (sel) {
+      sel.value = osKey;
+      sel.addEventListener("change", () => {
+        const u = new URL(location.href);
+        u.searchParams.set("os", sel.value);
+        location.href = u.toString();
+      });
+    }
+    if (statusEl) statusEl.textContent = OS_MAP[osKey].status;
+    const Ctor = window.V86 || window.V86Starter;
       if (!Ctor) {
         statusEl.textContent = "Error: libv86.js did not expose V86 or V86Starter.";
         return;
