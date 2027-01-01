@@ -1,1 +1,144 @@
-<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>Tubers</title></head><body><h1>TUBERS // LIVE FROM ISH</h1></body></html>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tubers // Dashboard</title>
+<style>
+  :root {
+    --bg: #070709;
+    --panel: #101015;
+    --line: #242430;
+    --fg: #f2f2f7;
+    --muted: #9a9ab0;
+    --accent: #ff2a2a;
+    --ok: #39d98a;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 20px;
+    background: var(--bg);
+    color: var(--fg);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+  .wrap { max-width: 780px; margin: 0 auto; }
+  header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--line);
+  }
+  h1 { margin: 0; font-size: 1.25rem; letter-spacing: 0.06em; color: var(--accent); }
+  .pill {
+    font-size: 0.8rem;
+    padding: 4px 10px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    color: var(--ok);
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 12px;
+    margin-top: 16px;
+  }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 14px;
+  }
+  .label { font-size: 0.75rem; color: var(--muted); text-transform: uppercase; }
+  .val { font-size: 1.05rem; margin-top: 6px; }
+  .links { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+  a.btn {
+    color: var(--fg);
+    text-decoration: none;
+    border: 1px solid var(--line);
+    background: var(--panel);
+    padding: 10px 14px;
+    border-radius: 8px;
+    font-size: 0.9rem;
+  }
+  a.btn:hover { border-color: var(--accent); }
+  textarea {
+    width: 100%;
+    min-height: 110px;
+    margin-top: 10px;
+    background: var(--bg);
+    color: var(--fg);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 10px;
+    font: inherit;
+  }
+  .row { display: flex; gap: 10px; margin-top: 10px; }
+  button {
+    background: var(--accent);
+    color: #fff;
+    border: 0;
+    border-radius: 8px;
+    padding: 9px 14px;
+    font: inherit;
+    cursor: pointer;
+  }
+  button.sec { background: #1c1c26; border: 1px solid var(--line); }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>TUBERS // PROFILE</h1>
+      <span class="pill" id="status">NETLIFY ONLINE</span>
+    </header>
+
+    <div class="grid">
+      <div class="card">
+        <div class="label">Host</div>
+        <div class="val">tubersog.netlify.app</div>
+      </div>
+      <div class="card">
+        <div class="label">Source Repo</div>
+        <div class="val">newperson67123-ui/Bot</div>
+      </div>
+      <div class="card">
+        <div class="label">Editor</div>
+        <div class="val">iSH → git push</div>
+      </div>
+    </div>
+
+    <div class="links">
+      <a class="btn" href="https://github.com/newperson67123-ui/Bot" target="_blank" rel="noopener">GitHub Repo</a>
+      <a class="btn" href="./manifest.plist">manifest.plist</a>
+      <a class="btn" href="./_headers">_headers</a>
+    </div>
+
+    <div class="card" style="margin-top:16px;">
+      <div class="label">Local Scratchpad (saved in this browser)</div>
+      <textarea id="notes" placeholder="Jot down deploy notes, links, or next iSH edits..."></textarea>
+      <div class="row">
+        <button id="save">Save Note</button>
+        <button class="sec" id="clear">Clear</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+  const notes = document.getElementById('notes');
+  const KEY = 'tubers_dashboard_notes_v1';
+  notes.value = localStorage.getItem(KEY) || '';
+  document.getElementById('save').onclick = () => {
+    localStorage.setItem(KEY, notes.value);
+    document.getElementById('status').textContent = 'SAVED LOCALLY';
+  };
+  document.getElementById('clear').onclick = () => {
+    localStorage.removeItem(KEY);
+    notes.value = '';
+    document.getElementById('status').textContent = 'CLEARED';
+  };
+</script>
+</body>
+</html>
