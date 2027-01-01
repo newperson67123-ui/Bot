@@ -1,0 +1,16 @@
+<div id="vm_screen" style="white-space:pre;font:14px/14px monospace;background:#000;color:#fff;"></div>
+<script src="./libv86.js"></script>
+<script>
+  window.addEventListener("DOMContentLoaded", () => {
+    new V86Starter({
+      wasm_path: "./v86.wasm",
+      memory_size: 128 * 1024 * 1024,
+      vga_memory_size: 8 * 1024 * 1024,
+      screen_container: document.getElementById("vm_screen"),
+      bios: { url: "./seabios.bin" },
+      vga_bios: { url: "./vgabios.bin" },
+      fda: { url: "./freedos722.img" },
+      autostart: true
+    });
+  });
+</script>
