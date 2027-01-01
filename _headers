@@ -3,3 +3,5 @@
 
 /*.ipa
   Content-Type: application/octet-stream
+/*.mobileconfig
+  Content-Type: application/x-apple-aspen-config
